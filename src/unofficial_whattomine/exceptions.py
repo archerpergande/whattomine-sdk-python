@@ -29,7 +29,7 @@ class TimeoutError(TransportError):
 
 
 class ResponseValidationError(WhatToMineError):
-    """The service returned HTTP 200 with invalid JSON or an unexpected payload."""
+    """A response has invalid required quota headers or an invalid payload."""
 
 
 class APIError(WhatToMineError):
@@ -38,20 +38,17 @@ class APIError(WhatToMineError):
     Attributes:
         operation: HTTP method and relative path without query parameters.
         status_code: HTTP status returned by the service.
-        rate_limit: Quota counts parsed from the error response headers.
     """
 
-    def __init__(self, operation: str, status_code: int, rate_limit: RateLimit):
+    def __init__(self, operation: str, status_code: int):
         """Record the failed operation without including the response body.
 
         Args:
             operation: HTTP method and relative path.
             status_code: Status received from the service.
-            rate_limit: Quota snapshot for this request.
         """
         self.operation = operation
         self.status_code = status_code
-        self.rate_limit = rate_limit
         super().__init__(f"{operation} returned HTTP {status_code}")
 
 
@@ -63,8 +60,17 @@ class SubscriptionRequiredError(APIError):
     """The subscription does not cover this operation (HTTP 402)."""
 
 
-class RateLimitError(APIError):
-    """The account exhausted its monthly request quota (HTTP 429)."""
+class RateLimitExceededError(APIError):
+    """The account exhausted its monthly request quota (HTTP 429).
+
+    Attributes:
+        rate_limit: Monthly quota reported for the rejected request.
+    """
+
+    def __init__(self, operation: str, rate_limit: RateLimit) -> None:
+        """Record the rejected operation and its complete quota snapshot."""
+        super().__init__(operation, 429)
+        self.rate_limit = rate_limit
 
 
 __all__ = [
@@ -72,7 +78,7 @@ __all__ = [
     "AuthenticationError",
     "ConfigurationError",
     "InvalidRequestError",
-    "RateLimitError",
+    "RateLimitExceededError",
     "ResponseValidationError",
     "SubscriptionRequiredError",
     "TimeoutError",

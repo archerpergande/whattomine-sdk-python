@@ -7,7 +7,7 @@ information. Catch exceptions.WhatToMineError for SDK failures.
 
 from . import exceptions
 from ._async.client import AsyncWhatToMine
-from ._common import RateLimit, Response
+from ._common import RateLimit, RateLimitedResponse, Response
 from ._sync.client import WhatToMine
 from ._types.algorithms import Algorithm, AlgorithmsResponse
 from ._types.asics import ASIC, ASICsResponse
@@ -68,6 +68,7 @@ __all__ = [
     "NiceHashStatsHistory",
     "NiceHashStatsHistoryResponse",
     "RateLimit",
+    "RateLimitedResponse",
     "Response",
     "RevenueHistoryEntry",
     "RevenueHistoryResponse",

@@ -25,6 +25,6 @@ class AsyncCustomGPUs:
         Raises:
             APIError: The service returned an unexpected HTTP status.
             TransportError: The HTTP request failed or timed out.
-            ResponseValidationError: The response could not be decoded.
+            ResponseValidationError: The payload or required quota headers are invalid.
         """
         return await self._backend.send(Request("custom_gpus"), CustomGPUsResponse)

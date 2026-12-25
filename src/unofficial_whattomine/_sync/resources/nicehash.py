@@ -40,7 +40,7 @@ class NiceHash:
             SubscriptionRequiredError: The service requires Business access.
             APIError: The service returned an unexpected HTTP status.
             TransportError: The HTTP request failed or timed out.
-            ResponseValidationError: The response could not be decoded.
+            ResponseValidationError: The payload or required quota headers are invalid.
         """
         operation = Request(
             f"nicehash/{validate_id(nicehash_id)}/stats_history",

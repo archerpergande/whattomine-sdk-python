@@ -10,14 +10,14 @@ from typing import Any, Literal, TypeVar
 
 import httpx2
 
-from .._common.response import RateLimit, Response
+from .._common.response import RateLimit, RateLimitedResponse, Response
 from .._common.retry import retry_delay
 from .._common.settings import Settings
 from ..exceptions import (
     APIError,
     AuthenticationError,
     ConfigurationError,
-    RateLimitError,
+    RateLimitExceededError,
     ResponseValidationError,
     SubscriptionRequiredError,
     TimeoutError,
@@ -116,7 +116,7 @@ class AsyncBackend:
             ConfigurationError: The client has closed.
             TransportError: The request failed or timed out after eligible retries.
             APIError: The service returned an unexpected HTTP status.
-            ResponseValidationError: The response payload failed validation.
+            ResponseValidationError: The payload or required quota headers are invalid.
         """
         cfg = self._settings
         attempt = 0
@@ -149,18 +149,21 @@ class AsyncBackend:
         self._closed = True
 
 
-def _quota(response: httpx2.Response) -> RateLimit:
-    """Read monthly quota headers independently, preserving valid zero counts."""
+def _quota(response: httpx2.Response, label: str) -> RateLimit:
+    """Validate all three counters without exposing raw header values."""
 
-    def count(key: str) -> int | None:
-        """Return None for a missing, malformed or negative count."""
-        try:
-            value = int(response.headers.get("X-RateLimit-" + key, ""))
-        except ValueError:
-            return None
-        return value if value >= 0 else None
+    def count(key: str) -> int:
+        value = response.headers.get("X-RateLimit-" + key, "")
+        if not value.isascii() or not value.isdecimal():
+            raise ValueError
+        return int(value)
 
-    return RateLimit(limit=count("Limit"), used=count("Used"), remaining=count("Remaining"))
+    try:
+        return RateLimit(limit=count("Limit"), used=count("Used"), remaining=count("Remaining"))
+    except ValueError:
+        raise ResponseValidationError(
+            f"Missing or invalid rate limit headers for {label}"
+        ) from None
 
 
 def decode(
@@ -175,34 +178,36 @@ def decode(
         received_at: UTC timestamp captured when the headers arrived.
 
     Returns:
-        A validated payload with its receipt time and quota snapshot.
+        A validated payload with receipt time and any required quota metadata.
 
     Raises:
         APIError: The HTTP status was unexpected. Statuses 401, 402 and 429
             raise specialized subclasses.
-        ResponseValidationError: The body is invalid JSON or does not match
-            the expected response model.
+        ResponseValidationError: The body or required quota headers are invalid.
     """
     status = response.status_code
-    quota = _quota(response)
     label = f"{op.method} /{op.path}"
+    if status == 429:
+        try:
+            quota = _quota(response, label)
+        except ResponseValidationError as exc:
+            # Retain the HTTP failure without inventing a quota snapshot.
+            raise exc from APIError(label, status)
+        raise RateLimitExceededError(label, quota)
     if status != 200:
         error: type[APIError] = {
             401: AuthenticationError,
             402: SubscriptionRequiredError,
-            429: RateLimitError,
         }.get(status, APIError)
-        raise error(label, status, quota)
+        raise error(label, status)
+
+    payload: dict[str, object] = {"received_at": received_at}
+    if issubclass(response_type, RateLimitedResponse):
+        payload["rate_limit"] = _quota(response, label)
     try:
         # Converting through float first would round high-precision network and price data.
-        data = json.loads(response.content, parse_float=Decimal)
-        return response_type.model_validate(
-            {
-                "data": data,
-                "received_at": received_at,
-                "rate_limit": quota,
-            }
-        )
+        payload["data"] = json.loads(response.content, parse_float=Decimal)
+        return response_type.model_validate(payload)
     except (ValueError, InvalidOperation, RecursionError):
         raise ResponseValidationError(f"Invalid response for {label}") from None
 

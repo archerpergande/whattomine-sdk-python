@@ -16,7 +16,7 @@ def test_exception_namespace() -> None:
     for error in (
         exceptions.AuthenticationError,
         exceptions.SubscriptionRequiredError,
-        exceptions.RateLimitError,
+        exceptions.RateLimitExceededError,
     ):
         assert issubclass(error, exceptions.APIError)
 

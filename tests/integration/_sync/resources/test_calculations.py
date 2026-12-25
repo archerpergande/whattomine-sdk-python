@@ -10,15 +10,25 @@ from unofficial_whattomine import (
     CalculationResponse,
     WhatToMine,
 )
-from unofficial_whattomine.exceptions import RateLimitError
+from unofficial_whattomine.exceptions import RateLimitExceededError
+
+EXHAUSTED = {
+    "X-RateLimit-Limit": "100",
+    "X-RateLimit-Used": "100",
+    "X-RateLimit-Remaining": "0",
+}
 
 
 def test_calculate_query(client: WhatToMine, mock_server: MockServer) -> None:
     # The v1.0.0 strict mock accepts only the formally declared cost and fee keys.
     mock_server.register(
-        "GET", "/calculate", status=429, match={"query": {"cost": "0.12", "fee": "0"}}
+        "GET",
+        "/calculate",
+        status=429,
+        headers=EXHAUSTED,
+        match={"query": {"cost": "0.12", "fee": "0"}},
     )
-    with pytest.raises(RateLimitError):
+    with pytest.raises(RateLimitExceededError):
         client.calculations.calculate_query(settings={}, cost=0.12, fee=0)
     result = client.calculations.calculate_query(settings={}, cost=0.12, fee=0)
     assert isinstance(result, CalculationResponse)
@@ -37,6 +47,7 @@ def test_calculate(client: WhatToMine, mock_server: MockServer) -> None:
         "POST",
         "/calculate",
         status=429,
+        headers=EXHAUSTED,
         match={
             "body": {
                 "cost": 0.1,
@@ -52,7 +63,7 @@ def test_calculate(client: WhatToMine, mock_server: MockServer) -> None:
             }
         },
     )
-    with pytest.raises(RateLimitError):
+    with pytest.raises(RateLimitExceededError):
         client.calculations.calculate(request=request)
     result = client.calculations.calculate(request=request)
     assert isinstance(result, CalculationResponse)

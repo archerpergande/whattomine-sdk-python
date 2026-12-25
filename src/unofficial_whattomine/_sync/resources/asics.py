@@ -28,7 +28,7 @@ class ASICs:
         Raises:
             APIError: The service returned an unexpected HTTP status.
             TransportError: The HTTP request failed or timed out.
-            ResponseValidationError: The response could not be decoded.
+            ResponseValidationError: The payload or required quota headers are invalid.
         """
         return self._backend.send(Request("asics"), ASICsResponse)
 
@@ -48,7 +48,7 @@ class ASICs:
             InvalidRequestError: The ID is not an integer or the ticker is not a string.
             APIError: The service returned an unexpected HTTP status.
             TransportError: The HTTP request failed or timed out.
-            ResponseValidationError: The response could not be decoded.
+            ResponseValidationError: The payload or required quota headers are invalid.
         """
         operation = Request(
             f"asics/{validate_id(asic_id)}/history", params=history_params(coin_tag)

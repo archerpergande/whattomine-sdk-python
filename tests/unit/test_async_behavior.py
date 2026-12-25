@@ -4,6 +4,7 @@ from collections.abc import AsyncIterator
 import httpx2
 import pytest
 
+from tests.unit.support import quota_headers
 from unofficial_whattomine import AsyncWhatToMine
 
 
@@ -15,10 +16,10 @@ async def test_async_out_of_order_responses() -> None:
         if request.url.path.endswith("/coins"):
             started.set()
             await release.wait()
-            used = "1"
+            used = 1
         else:
-            used = "2"
-        return httpx2.Response(200, json=[], headers={"X-RateLimit-Used": used})
+            used = 2
+        return httpx2.Response(200, json=[], headers=quota_headers(used))
 
     async with (
         httpx2.AsyncClient(transport=httpx2.MockTransport(handler)) as http,

@@ -2,7 +2,7 @@
 
 from datetime import date as Date
 
-from .._common.response import Response
+from .._common.response import RateLimitedResponse
 from .hardware import Hardware
 
 
@@ -22,7 +22,7 @@ class ASIC(Hardware):
     variant: str | None = None
 
 
-class ASICsResponse(Response):
+class ASICsResponse(RateLimitedResponse):
     """Catalog of available stock ASIC miners.
 
     Attributes:

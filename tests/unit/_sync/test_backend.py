@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 import httpx2
 import pytest
 
-from tests.unit.support import MockAPI
+from tests.unit.support import MockAPI, quota_headers
 from unofficial_whattomine import (
     AlgorithmSetting,
     CalculationRequest,
@@ -14,7 +14,7 @@ from unofficial_whattomine import (
 from unofficial_whattomine.exceptions import (
     APIError,
     AuthenticationError,
-    RateLimitError,
+    RateLimitExceededError,
     ResponseValidationError,
     SubscriptionRequiredError,
     TimeoutError,
@@ -23,25 +23,36 @@ from unofficial_whattomine.exceptions import (
 
 
 def test_response_metadata(client: WhatToMine, api: MockAPI) -> None:
-    api.outcomes.append(
-        httpx2.Response(
-            200,
-            json=[],
-            headers={
-                "x-ratelimit-limit": "bad",
-                "X-RateLimit-Used": "-1",
-                "X-RateLimit-Remaining": "0",
-            },
-        )
-    )
+    api.outcomes.append(httpx2.Response(200, json=[], headers=quota_headers(100)))
     api.respond([])
     before = datetime.now(UTC)
     first = client.coins.list()
     second = client.coins.list()
     assert before <= first.received_at <= datetime.now(UTC)
     assert first.received_at.tzinfo == UTC
-    assert first.rate_limit == RateLimit(limit=None, used=None, remaining=0)
-    assert second.rate_limit == RateLimit(limit=None, used=None, remaining=None)
+    assert first.rate_limit == RateLimit(limit=100, used=100, remaining=0)
+    assert second.rate_limit == RateLimit(limit=100, used=1, remaining=99)
+
+
+@pytest.mark.parametrize("key", ["Limit", "Used", "Remaining"])
+@pytest.mark.parametrize("value", [None, "", "-1", "1.5", "invalid", "1_000"])
+def test_invalid_quota(client: WhatToMine, api: MockAPI, key: str, value: str | None) -> None:
+    headers = quota_headers()
+    name = f"X-RateLimit-{key}"
+    if value is None:
+        del headers[name]
+    else:
+        headers[name] = value
+    api.outcomes.append(httpx2.Response(200, json=[], headers=headers))
+    with pytest.raises(ResponseValidationError, match="rate limit headers for GET /coins"):
+        client.coins.list()
+
+
+def test_incomplete_error_quota(client: WhatToMine, api: MockAPI) -> None:
+    api.outcomes.append(httpx2.Response(401, headers={"X-RateLimit-Used": "1"}))
+    with pytest.raises(AuthenticationError) as caught:
+        client.coins.list()
+    assert not hasattr(caught.value, "rate_limit")
 
 
 @pytest.mark.parametrize(
@@ -50,7 +61,7 @@ def test_response_metadata(client: WhatToMine, api: MockAPI) -> None:
         (301, APIError),
         (401, AuthenticationError),
         (402, SubscriptionRequiredError),
-        (429, RateLimitError),
+        (429, RateLimitExceededError),
         (500, APIError),
     ],
 )
@@ -75,14 +86,17 @@ def test_http_error(
     assert type(exc) is error
     assert exc.operation == "GET /coins"
     assert exc.status_code == status
-    assert exc.rate_limit == RateLimit(limit=30, used=30, remaining=0)
+    if isinstance(exc, RateLimitExceededError):
+        assert exc.rate_limit == RateLimit(limit=30, used=30, remaining=0)
+    else:
+        assert not hasattr(exc, "rate_limit")
     assert "private" not in str(exc) and "secret" not in str(exc)
     api.single_request("coins")
 
 
 @pytest.mark.parametrize("payload", [b"private", b'[{"name":"private"}]', b"{}"])
 def test_invalid_response(client: WhatToMine, api: MockAPI, payload: bytes) -> None:
-    api.outcomes.append(httpx2.Response(200, content=payload))
+    api.outcomes.append(httpx2.Response(200, content=payload, headers=quota_headers()))
     with pytest.raises(ResponseValidationError, match="GET /coins") as caught:
         client.coins.list()
     assert "private" not in str(caught.value)
@@ -131,3 +145,17 @@ def test_no_post_retry(retry_client: WhatToMine, api: MockAPI) -> None:
     with pytest.raises(APIError):
         retry_client.calculations.calculate(request=body)
     api.single_request("calculate", "POST")
+
+
+@pytest.mark.parametrize(
+    "headers", [{}, {"X-RateLimit-Used": "1"}, {**quota_headers(), "X-RateLimit-Remaining": "bad"}]
+)
+def test_invalid_429_quota(retry_client: WhatToMine, api: MockAPI, headers: dict[str, str]) -> None:
+    api.outcomes.append(httpx2.Response(429, headers=headers))
+    with pytest.raises(ResponseValidationError, match="rate limit headers") as caught:
+        retry_client.coins.list()
+    cause = caught.value.__cause__
+    assert isinstance(cause, APIError)
+    assert cause.status_code == 429
+    assert cause.operation == "GET /coins"
+    api.single_request("coins")

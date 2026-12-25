@@ -7,7 +7,7 @@ from decimal import Decimal
 from pydantic import Field
 
 from .._common.models import ResultModel
-from .._common.response import Response
+from .._common.response import RateLimitedResponse
 from .history import StatsHistory
 
 
@@ -105,7 +105,7 @@ class CoinStatsHistory(StatsHistory):
     data: list[CoinStat]
 
 
-class CoinsResponse(Response):
+class CoinsResponse(RateLimitedResponse):
     """Catalog of active coins.
 
     Attributes:
@@ -115,7 +115,7 @@ class CoinsResponse(Response):
     data: list[Coin]
 
 
-class CoinStatsHistoryResponse(Response):
+class CoinStatsHistoryResponse(RateLimitedResponse):
     """Result of a Coin statistics history request.
 
     Attributes:

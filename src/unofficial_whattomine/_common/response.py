@@ -2,13 +2,13 @@
 
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class RateLimit(BaseModel):
     """Immutable snapshot of the monthly quota at response time.
 
-    Missing or malformed headers produce None for the affected counts.
+    All counts are required nonnegative integers.
     A remaining count of zero means the quota has been exhausted.
 
     Attributes:
@@ -17,21 +17,29 @@ class RateLimit(BaseModel):
         remaining: Requests left this month.
     """
 
-    model_config = ConfigDict(frozen=True)
-    limit: int | None
-    used: int | None
-    remaining: int | None
+    model_config = ConfigDict(frozen=True, strict=True)
+    limit: int = Field(ge=0)
+    used: int = Field(ge=0)
+    remaining: int = Field(ge=0)
 
 
 class Response(BaseModel):
     """Metadata shared by all successful operations.
 
-    Each subclass defines data with the payload type for that operation.
+    Concrete responses define data with the payload type for their operation.
 
     Attributes:
         received_at: Time in UTC when the client received the response headers.
-        rate_limit: Monthly quota reported for this request.
     """
 
     received_at: datetime
+
+
+class RateLimitedResponse(Response):
+    """Response carrying a complete monthly quota snapshot.
+
+    Attributes:
+        rate_limit: Monthly quota reported for this request.
+    """
+
     rate_limit: RateLimit

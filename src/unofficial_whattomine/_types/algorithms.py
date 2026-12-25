@@ -1,7 +1,7 @@
 """Payloads and responses for mining algorithms."""
 
 from .._common.models import ResultModel
-from .._common.response import Response
+from .._common.response import RateLimitedResponse
 
 
 class Algorithm(ResultModel):
@@ -16,7 +16,7 @@ class Algorithm(ResultModel):
     param_name: str
 
 
-class AlgorithmsResponse(Response):
+class AlgorithmsResponse(RateLimitedResponse):
     """Catalog of supported mining algorithms.
 
     Attributes:

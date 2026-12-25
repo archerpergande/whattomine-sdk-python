@@ -1,6 +1,6 @@
 """Payloads and responses for custom ASICs."""
 
-from .._common.response import Response
+from .._common.response import RateLimitedResponse
 from .hardware import Hardware
 
 
@@ -17,7 +17,7 @@ class CustomASIC(Hardware):
     based_on_asic_id: int | None = None
 
 
-class CustomASICsResponse(Response):
+class CustomASICsResponse(RateLimitedResponse):
     """Catalog of the account owner's custom ASICs.
 
     Attributes:

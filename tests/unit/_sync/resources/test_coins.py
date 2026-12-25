@@ -4,7 +4,7 @@ from decimal import Decimal
 
 import httpx2
 
-from tests.unit.support import MockAPI
+from tests.unit.support import MockAPI, quota_headers
 from unofficial_whattomine import (
     CoinsResponse,
     CoinStatsHistoryResponse,
@@ -16,6 +16,7 @@ def test_list_coins(client: WhatToMine, api: MockAPI) -> None:
     api.outcomes.append(
         httpx2.Response(
             200,
+            headers=quota_headers(),
             content=(
                 b'[{"id":1,"tag":"BTC","name":"Bitcoin","extra_field":true,'
                 b'"exchanges":[{"name":"market","price":0.1234567890123456789}]}]'

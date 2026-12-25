@@ -1,6 +1,6 @@
 """Payloads and responses for custom GPUs."""
 
-from .._common.response import Response
+from .._common.response import RateLimitedResponse
 from .hardware import Hardware
 
 
@@ -14,7 +14,7 @@ class CustomGPU(Hardware):
     manufacturer: str | None = None
 
 
-class CustomGPUsResponse(Response):
+class CustomGPUsResponse(RateLimitedResponse):
     """Catalog of the account owner's custom GPUs.
 
     Attributes:

@@ -6,7 +6,7 @@ from typing import Annotated
 from pydantic import BaseModel, ConfigDict, Field
 
 from .._common.models import RequestModel, ResultModel
-from .._common.response import Response
+from .._common.response import RateLimitedResponse
 
 _Number = int | float
 _Fee = Annotated[_Number, Field(ge=0, le=100)]
@@ -76,7 +76,7 @@ class CalculationResult(ResultModel):
     profit24: Decimal
 
 
-class CalculationResponse(Response):
+class CalculationResponse(RateLimitedResponse):
     """Profitability estimates returned by either calculation format.
 
     Attributes:

@@ -4,7 +4,7 @@ from datetime import date as Date
 from decimal import Decimal
 
 from .._common.models import ResultModel
-from .._common.response import Response
+from .._common.response import RateLimitedResponse
 from .history import StatsHistory
 
 
@@ -32,7 +32,7 @@ class NiceHashStatsHistory(StatsHistory):
     data: list[NiceHashStat]
 
 
-class NiceHashStatsHistoryResponse(Response):
+class NiceHashStatsHistoryResponse(RateLimitedResponse):
     """Result of a NiceHash statistics history request.
 
     Attributes:

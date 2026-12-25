@@ -6,7 +6,7 @@ from tests.integration.mock import MockServer
 from unofficial_whattomine import AsyncWhatToMine, RateLimit
 from unofficial_whattomine.exceptions import (
     AuthenticationError,
-    RateLimitError,
+    RateLimitExceededError,
     SubscriptionRequiredError,
 )
 
@@ -51,7 +51,7 @@ async def test_async_rate_limit_recovery(client: AsyncWhatToMine, mock_server: M
             "X-RateLimit-Remaining": "0",
         },
     )
-    with pytest.raises(RateLimitError) as exc:
+    with pytest.raises(RateLimitExceededError) as exc:
         await client.algorithms.list()
     assert exc.value.rate_limit == RateLimit(limit=1000, used=1000, remaining=0)
     # The first request must not have retried and consumed the default response.

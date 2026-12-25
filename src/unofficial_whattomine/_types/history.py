@@ -4,7 +4,7 @@ from datetime import date as Date
 from decimal import Decimal
 
 from .._common.models import ResultModel
-from .._common.response import Response
+from .._common.response import RateLimitedResponse
 
 
 class CoinReference(ResultModel):
@@ -57,7 +57,7 @@ class StatsHistory(ResultModel):
     end_date: Date
 
 
-class RevenueHistoryResponse(Response):
+class RevenueHistoryResponse(RateLimitedResponse):
     """Daily revenue for a stock GPU or ASIC.
 
     Attributes:

@@ -7,7 +7,7 @@ from tests.integration.mock import MockServer
 from unofficial_whattomine import RateLimit, WhatToMine
 from unofficial_whattomine.exceptions import (
     AuthenticationError,
-    RateLimitError,
+    RateLimitExceededError,
     SubscriptionRequiredError,
 )
 
@@ -50,7 +50,7 @@ def test_rate_limit_recovery(client: WhatToMine, mock_server: MockServer) -> Non
             "X-RateLimit-Remaining": "0",
         },
     )
-    with pytest.raises(RateLimitError) as exc:
+    with pytest.raises(RateLimitExceededError) as exc:
         client.algorithms.list()
     assert exc.value.rate_limit == RateLimit(limit=1000, used=1000, remaining=0)
     # The first request must not have retried and consumed the default response.

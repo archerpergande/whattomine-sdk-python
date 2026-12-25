@@ -126,7 +126,7 @@ with WhatToMine() as client:
 Import request, payload and response types directly from the package root.
 
 ```python
-from unofficial_whattomine import GPU, GPUsResponse, RateLimit, Response
+from unofficial_whattomine import GPU, GPUsResponse, RateLimit, RateLimitedResponse, Response
 ```
 
 ## Catalogs and history
@@ -155,32 +155,37 @@ The service chooses defaults and can limit the interval to available data.
 
 ## Quota and errors
 
-Every response includes a `RateLimit` object. Its `limit`, `used`, and
-`remaining` counts are parsed independently. A missing or malformed count
-is `None`. A remaining quota of zero means the monthly quota is exhausted.
+The base `Response` provides `received_at`. All current operations return a
+`RateLimitedResponse` subclass with a required `rate_limit` snapshot.
+Its `limit`, `used`, and `remaining` fields are nonnegative integers. Zero
+remaining means the monthly quota is exhausted.
+
+Only `RateLimitExceededError` carries a quota snapshot among HTTP exceptions.
+Missing or invalid quota headers on a rate-limited success or an HTTP 429
+raise `ResponseValidationError`. For a malformed 429, its `__cause__` is
+an `APIError` with status 429.
 
 ```python
 from unofficial_whattomine import WhatToMine
-from unofficial_whattomine.exceptions import APIError, RateLimitError
+from unofficial_whattomine.exceptions import APIError, RateLimitExceededError
 
 with WhatToMine(timeout=15, max_retries=1) as client:
     try:
         response = client.coins.list()
-    except RateLimitError as exc:
+    except RateLimitExceededError as exc:
         print("Monthly quota exhausted", exc.rate_limit.limit)
     except APIError as exc:
         print(exc.operation, exc.status_code)
     else:
         print(len(response.data), "coins")
-        if response.rate_limit.remaining is not None:
-            print(response.rate_limit.remaining, "calls left")
+        print(response.rate_limit.remaining, "calls left")
 ```
 
 Import exceptions from `unofficial_whattomine.exceptions`.
 Catch `WhatToMineError` for SDK failures. `APIError` covers HTTP errors including
 `AuthenticationError` (401), `SubscriptionRequiredError` (402), and
-`RateLimitError` (429). `TransportError` includes `unofficial_whattomine.exceptions.TimeoutError`.
-`ResponseValidationError` indicates an unexpected success payload.
+`RateLimitExceededError` (429). `TransportError` includes `unofficial_whattomine.exceptions.TimeoutError`.
+`ResponseValidationError` indicates an invalid payload or invalid required quota headers.
 Client setup and invalid method arguments can raise `ConfigurationError` and
 `InvalidRequestError`. Constructing invalid request models raises
 `pydantic.ValidationError`.
@@ -188,7 +193,7 @@ Client setup and invalid method arguments can raise `ConfigurationError` and
 ## Configuration
 
 - `timeout` defaults to 10 seconds per HTTP phase per attempt.
-- `max_retries` defaults to zero. Set it to 1â€“3 for transient GET failures
+- `max_retries` defaults to zero. Set it to 1Ã¢â‚¬â€œ3 for transient GET failures
   (connection errors, connect/read timeouts, HTTP 502/503/504). Retries use
   jittered backoff and respect Retry-After, giving up for waits over 10 seconds.
   POST and monthly quota errors are never retried by the SDK.

@@ -36,7 +36,7 @@ class Calculations:
             InvalidRequestError: The supplied settings fail revalidation.
             APIError: The service returned an unexpected HTTP status.
             TransportError: The HTTP request failed or timed out.
-            ResponseValidationError: The response could not be decoded.
+            ResponseValidationError: The payload or required quota headers are invalid.
         """
         return self._backend.send(self._build_calculate(request), CalculationResponse)
 
@@ -61,7 +61,7 @@ class Calculations:
                 structure, or a numeric option is invalid.
             APIError: The service returned an unexpected HTTP status.
             TransportError: The HTTP request failed or timed out.
-            ResponseValidationError: The response could not be decoded.
+            ResponseValidationError: The payload or required quota headers are invalid.
         """
         return self._backend.send(
             self._build_calculate_query(settings, cost, fee), CalculationResponse

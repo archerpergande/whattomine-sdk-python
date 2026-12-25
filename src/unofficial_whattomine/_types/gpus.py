@@ -2,7 +2,7 @@
 
 from datetime import date as Date
 
-from .._common.response import Response
+from .._common.response import RateLimitedResponse
 from .hardware import Hardware
 
 
@@ -16,7 +16,7 @@ class GPU(Hardware):
     release_date: Date | None = None
 
 
-class GPUsResponse(Response):
+class GPUsResponse(RateLimitedResponse):
     """Catalog of available stock GPUs.
 
     Attributes:

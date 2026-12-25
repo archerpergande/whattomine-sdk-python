@@ -5,6 +5,15 @@ from dataclasses import dataclass, field
 import httpx2
 
 
+def quota_headers(used: int = 1) -> dict[str, str]:
+    """Return fresh headers for a successful mock response."""
+    return {
+        "X-RateLimit-Limit": "100",
+        "X-RateLimit-Used": str(used),
+        "X-RateLimit-Remaining": str(100 - used),
+    }
+
+
 @dataclass
 class MockAPI:
     outcomes: list[httpx2.Response | httpx2.HTTPError] = field(default_factory=list)
@@ -19,7 +28,7 @@ class MockAPI:
         return outcome
 
     def respond(self, data: object) -> None:
-        self.outcomes.append(httpx2.Response(200, json=data))
+        self.outcomes.append(httpx2.Response(200, json=data, headers=quota_headers()))
 
     def single_request(self, path: str, method: str = "GET") -> httpx2.Request:
         (request,) = self.requests
