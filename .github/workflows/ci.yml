@@ -1,0 +1,54 @@
+name: Package checks
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12", "3.13", "3.14", "3.15"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: ${{ matrix.python }}
+      - run: uv sync --locked
+      - name: Verify generated synchronous SDK and tests
+        if: matrix.python == '3.14'
+        run: uv run --locked --group codegen python tools/generate_sync.py --check
+      - run: uv run --locked ruff check src tools tests
+      - run: uv run --locked ruff format --check src tools tests
+      - run: uv run --locked --group test mypy src tests
+      - run: uv run --locked --group test pytest tests/unit --cov
+      - run: uv build
+      - run: uv run --isolated --no-project --with dist/*.whl python -I tools/check_distribution.py
+
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.14"
+      - run: uv sync --locked --group test
+      - name: Start strict API mock
+        id: mock
+        run: uv run --locked python tools/mock_server.py start
+      - run: uv run --locked --group test pytest tests/integration
+      - name: Show mock logs
+        if: failure() && steps.mock.outcome != 'skipped'
+        run: docker compose -p unofficial-whattomine-integration -f whattomine-api/mock/compose.yaml logs mock
+      - name: Stop API mock
+        if: always() && steps.mock.outcome != 'skipped'
+        run: uv run --locked python tools/mock_server.py stop

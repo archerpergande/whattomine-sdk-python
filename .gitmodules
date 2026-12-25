@@ -1,0 +1,3 @@
+[submodule "whattomine-api"]
+	path = whattomine-api
+	url = https://github.com/archerpergande/whattomine-api.git

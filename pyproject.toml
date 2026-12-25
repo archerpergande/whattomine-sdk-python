@@ -1,0 +1,68 @@
+[build-system]
+requires = ["uv_build>=0.9,<0.15"]
+build-backend = "uv_build"
+
+[project]
+name = "unofficial-whattomine"
+version = "1.0.0"
+description = "Unofficial typed synchronous and asynchronous clients for the WhatToMine v1 API"
+readme = "README.md"
+authors = [{ name = "Archer Pergande" }]
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+keywords = ["whattomine", "mining", "profitability", "asyncio", "sdk"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Typing :: Typed",
+]
+dependencies = ["httpx2>=2.12,<3", "pydantic>=2.12,<3"]
+
+[project.urls]
+Repository = "https://github.com/archerpergande/whattomine-sdk-python"
+Issues = "https://github.com/archerpergande/whattomine-sdk-python/issues"
+Changelog = "https://github.com/archerpergande/whattomine-sdk-python/blob/main/CHANGELOG.md"
+
+[dependency-groups]
+dev = ["mypy>=1.17", "ruff>=0.12"]
+codegen = ["unasyncd==0.10.1", "ruff>=0.12"]
+test = [
+    "pytest>=8",
+    "pytest-asyncio>=1",
+    "pytest-cov>=6",
+]
+
+[tool.uv.build-backend]
+module-name = "unofficial_whattomine"
+source-include = ["CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md", "docs/releasing.md"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "ASYNC", "RUF"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+plugins = ["pydantic.mypy"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests/unit"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "--import-mode=importlib"
+filterwarnings = ["error"]
+
+[tool.coverage.run]
+branch = true
+source = ["unofficial_whattomine"]
+
+[tool.coverage.report]
+show_missing = true
