@@ -5,6 +5,10 @@ Report vulnerabilities using [the security policy](SECURITY.md).
 
 ## Local development
 
+Run these commands from the repository root. To install a checkout with pip,
+run `python -m pip install .`. The contract submodule is only needed for
+integration tests.
+
 ```sh
 uv sync --locked --group test --group codegen
 uv run --locked --group test pytest
@@ -13,10 +17,12 @@ uv run --locked --group test pytest
 The default suite needs no credentials, Docker or API submodule. Never put
 a real API token into a fixture, issue or pull request.
 
-Edit clients and resources in `src/unofficial_whattomine/_async/`. Write
-mirrored tests as `async def test_async_<behavior>` in `tests/unit/_async/`
-or `tests/integration/_async/`. Keep shared and execution-specific tests
-outside these directories. Regenerate all `_sync/` directories together.
+Edit the client, backend and resources in `src/unofficial_whattomine/_async/`.
+Both clients share the models in `_types/`, helpers in `_common/` and public
+exceptions. [The generator](tools/generate_sync.py) produces the synchronous
+client and mirrored tests. Regenerate all `_sync/` directories together.
+The `--check` flag checks for drift without writing files. CI runs this check
+on Python 3.14.
 
 ```sh
 uv run --locked --group codegen python tools/generate_sync.py
@@ -28,23 +34,54 @@ uv run --locked --group test pytest tests/unit --cov
 uv build --no-sources
 ```
 
-Include generated files with their source changes. Add a regression test for
+If you delete a source module, review and remove its reported orphan in
+`_sync/`. Include generated files with their source changes. Add a regression test for
 bug fixes and update the README and changelog for public API changes.
+
+## Unit tests
+
+Write equivalent client tests in `tests/unit/_async/` as top-level functions
+named `test_async_<behavior>`. The same generator produces `test_<behavior>`
+in `tests/unit/_sync/`. For example, `test_async_list_coins` becomes
+`test_list_coins`. Run either directory directly with pytest during development.
+
+Keep shared validation tests, public API checks and async-only behavior such
+as cancellation outside both trees. Tests use local payloads and
+`httpx2.MockTransport` and require no credentials, API submodule or Docker.
 
 ## Integration tests
 
-Use Docker Compose and the pinned contract for request or response changes.
-Run the tests serially against a dedicated mock. Stop it even if a test fails.
+Pytest runs unit tests by default. To exercise both clients over HTTP against
+the [pinned API mock](https://github.com/archerpergande/whattomine-api/tree/c220df362361cbfe5c713a77bb37efeea3f51a61),
+start Docker and run these commands from the repository root. Stop the mock
+even if a test fails.
 
 ```sh
 git submodule update --init --recursive
 uv run --locked python tools/mock_server.py start
+uv run --locked python tools/mock_server.py status
 uv run --locked --group test pytest tests/integration
 uv run --locked python tools/mock_server.py stop
 ```
 
-See [the README](README.md#integration-tests) for alternate ports and
-[the release guide](design/releasing.md) for maintainer instructions.
+The helper uses the Compose project `unofficial-whattomine-integration` with strict
+validation and optional stubs. It waits for readiness and writes
+`WHATTOMINE_MOCK_URL=http://127.0.0.1:14012` to the ignored `.env.test`.
+Use `start --port 14013` to choose another port. The stop command removes
+the generated file. A process-level `WHATTOMINE_MOCK_URL` takes precedence
+and can point to an existing dedicated mock at its origin without a path.
+Pytest checks `/_mock/health` and exits with an error if the server is unavailable.
+
+Run tests serially against a dedicated mock. Write mirrored cases under
+`tests/integration/_async/` and regenerate with the same command as unit tests.
+Use the `mock_server` fixture to register one-use responses for specific requests.
+Each test cleans up only its own registrations.
+
+The suite exercises all 12 operations. Strict validation in v1.0.0 rejects
+dynamic algorithm keys on `GET /calculate` with HTTP 400. Integration tests
+cover the declared `cost` and `fee` parameters and structured POST bodies.
+Unit tests verify dynamic key serialization. The live suite exercises these
+keys against WhatToMine.
 
 ## Live smoke tests
 
@@ -69,6 +106,12 @@ The tier only selects tests. An unexpected subscription rejection fails the run.
 
 ```sh
 uv run --locked --group test pytest tests/live --live --tier free -rs
+```
+
+To check just the GPU catalog and revenue history, run the resource module.
+
+```sh
+uv run --locked --group test pytest tests/live/resource/test_gpus.py --live --tier pro -rs
 ```
 
 Run serially. Each operation gets one attempt, including timeouts, with
@@ -117,3 +160,7 @@ on `main` also deploy the generated `site/` directory to
 [GitHub Pages](https://archerpergande.github.io/whattomine-sdk-python/).
 Changes to SDK docstrings can change the reference, so the workflow runs
 even when no Markdown files changed.
+
+## Publishing
+
+See the [release guide](design/releasing.md) for the release checklist and publisher setup.

@@ -25,6 +25,7 @@ classifiers = [
 dependencies = ["httpx2>=2.12,<3", "pydantic>=2.12,<3"]
 
 [project.urls]
+Documentation = "https://archerpergande.github.io/whattomine-sdk-python/"
 Repository = "https://github.com/archerpergande/whattomine-sdk-python"
 Issues = "https://github.com/archerpergande/whattomine-sdk-python/issues"
 Changelog = "https://github.com/archerpergande/whattomine-sdk-python/blob/main/CHANGELOG.md"

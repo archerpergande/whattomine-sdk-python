@@ -1,43 +1,85 @@
 # Unofficial WhatToMine Python Client
 
-An unofficial Python 3.11+ client for the [WhatToMine v1 API](https://whattomine.com/api-docs).
-Discover hardware, compare mining profitability, and fetch historical data with
-synchronous or asynchronous calls. Both clients use the same typed Pydantic models.
+Compare mining profitability, browse GPUs and ASICs, and retrieve historical
+data from the [WhatToMine v1 API](https://whattomine.com/api-docs). The
+synchronous and asynchronous clients return the same typed Python models.
 
-This project is independently maintained. WhatToMine does not sponsor, endorse,
-or maintain it. All trademarks belong to their respective owners.
+[Documentation](https://archerpergande.github.io/whattomine-sdk-python/) |
+[API reference](https://whattomine.com/api-docs) |
+[Changelog](https://github.com/archerpergande/whattomine-sdk-python/blob/main/CHANGELOG.md)
+
+This independent project is unaffiliated with WhatToMine. All trademarks
+belong to their respective owners.
 
 ## Install
 
-Install the published package with pip.
+You'll need **Python 3.11 or newer** and a **WhatToMine API token**.
 
 ```sh
 python -m pip install unofficial-whattomine
 ```
 
-For an unreleased checkout, run `python -m pip install .` from the repository root.
-The distribution name is `unofficial-whattomine`. Import it as `unofficial_whattomine`.
-The API contract submodule is optional for installation and normal use.
+If you use uv, run `uv add unofficial-whattomine`. The package name uses a
+hyphen and the Python import uses an underscore. All 1.x releases target API v1.
 
-## API compatibility
+## Make your first request
 
-The package major version follows the WhatToMine API major version.
-All `1.x.x` releases target API v1. To stay on v1, install
-`python -m pip install "unofficial-whattomine>=1,<2"`.
+[Set `WHATTOMINE_API_TOKEN` in your shell](https://archerpergande.github.io/whattomine-sdk-python/quickstart/#authentication).
+Both clients read it automatically. You can also pass a token from a secret
+manager using `api_token=`. Keep your token out of source code.
 
-## First request
-
-Set `WHATTOMINE_API_TOKEN` in your environment or pass `api_token=` to either
-constructor. An explicit token takes precedence. The SDK sends the token in
-the Authorization header. Keep it out of source control.
+This example uses one API request to list available algorithms. It prints
+the first five names, their calculation identifiers and your remaining quota.
 
 ```python
 from unofficial_whattomine import WhatToMine
 
 with WhatToMine() as client:
-    for algorithm in client.algorithms.list().data:
-        print(algorithm.name, algorithm.param_name)
+    response = client.algorithms.list()
+
+for algorithm in response.data[:5]:
+    print(algorithm.name, algorithm.param_name)
+
+print(response.rate_limit.remaining, "requests left this month")
 ```
+
+Every successful response includes `.data` for the result, `.rate_limit` for
+the monthly quota at the time of the request and `.received_at` for the UTC
+receipt time.
+
+## Compare profitability
+
+Use the algorithm's `param_name` as the calculation identifier. This example
+ranks estimated 24-hour profits for a SHA-256 miner drawing 3,500 watts at
+110 TH/s, with electricity at $0.10 per kWh and a 0.5% pool fee.
+
+```python
+from unofficial_whattomine import AlgorithmSetting, CalculationRequest, WhatToMine
+
+request = CalculationRequest(
+    settings=[
+        AlgorithmSetting(
+            algorithm="sha256",
+            power=3500,
+            hashrate=110_000_000_000_000,  # hashes per second
+        )
+    ],
+    cost=0.10,
+    fee=0.5,
+)
+
+with WhatToMine() as client:
+    results = client.calculations.calculate(request=request).data
+
+for row in sorted(results, key=lambda item: item.profit24, reverse=True):
+    print(row.tag, row.profit24)
+```
+
+Profit and revenue use `Decimal` to preserve precision. The
+[profitability guide](https://archerpergande.github.io/whattomine-sdk-python/guides/profitability/)
+covers per-algorithm fees and shorthand inputs such as `3500|110T`.
+
+## Use asyncio
 
 Reuse a client across calls to share connections. The async client works with
 asyncio and should stay on one event loop.
@@ -57,119 +99,33 @@ async def main() -> None:
 asyncio.run(main())
 ```
 
-## Compare profitability
+Use the same resource methods with either client. The example above sends
+two requests, each with its own quota snapshot.
 
-Use an algorithm's `param_name`, power in watts, and hashrate in hashes per second.
-Fees are percentages. A per-algorithm fee overrides the global fee.
+## Explore the API
 
-```python
-from unofficial_whattomine import AlgorithmSetting, CalculationRequest, WhatToMine
+| Task | Methods | Minimum plan |
+| --- | --- | --- |
+| Browse algorithms and coins | `algorithms.list()`, `coins.list()` | Free |
+| Browse hardware | `gpus.list()`, `asics.list()` | Free |
+| Read your saved hardware | `custom_gpus.list()`, `custom_asics.list()` | Free |
+| Estimate profitability | `calculations.calculate(request=...)`, `calculations.calculate_query(settings=...)` | Free |
+| Get daily hardware revenue | `gpus.history(gpu_id)`, `asics.history(asic_id)` | Pro |
+| Get network or NiceHash statistics | `coins.stats_history(coin_id)`, `nicehash.stats_history(nicehash_id)` | Business |
 
-request = CalculationRequest(
-    settings=[
-        AlgorithmSetting(
-            algorithm="sha256", power=3500, hashrate=110_000_000_000_000, fee=0.5
-        )
-    ],
-    cost=0.10,
-    fee=1,
-)
+The [history guide](https://archerpergande.github.io/whattomine-sdk-python/guides/history/)
+shows how to find IDs, filter by coin and select a date range.
 
-with WhatToMine() as client:
-    results = client.calculations.calculate(request=request).data
-    for coin in sorted(results, key=lambda row: row.profit24, reverse=True):
-        print(coin.tag, coin.profit24)
-```
+## Handle errors
 
-The structured call sends JSON via POST. Leaving an optional field unset omits it.
-Passing `None` explicitly sends JSON null for nullable fields. Profitability,
-revenue, and network metrics use `Decimal` to preserve precision.
-
-For existing shorthand inputs, use GET with `power|hashrateUnit` or
-`power|hashrateUnit|fee`. Pass unescaped values so the SDK can encode them once.
-
-```python
-from unofficial_whattomine import WhatToMine
-
-with WhatToMine() as client:
-    results = client.calculations.calculate_query(
-        settings={"lrev2": "1500|145M", "eth": "2000|100G|0.5"},
-        cost=0.10,
-        fee=1,
-    ).data
-```
-
-## Response models
-
-Every successful call returns a typed response. Read `.data` for the payload,
-`.received_at` for the UTC receipt time and `.rate_limit` for the quota reported
-on that request. Concurrent calls retain their own metadata. For HTTP failures,
-read `.status_code` on the raised `APIError`.
-
-For example, `client.gpus.list()` returns a `GPUsResponse` whose `.data` is a
-list of `GPU` objects. For statistics, `.data` is the complete history object.
-Its own `data` field contains the daily records.
-
-```python
-from unofficial_whattomine import WhatToMine
-
-with WhatToMine() as client:
-    coin = client.coins.list().data[0]
-    history = client.coins.stats_history(coin.id).data  # Business plan
-    print(history.start_date, history.end_date)
-    for day in history.data:
-        print(day.date, day.difficulty)
-```
-
-### Model imports
-
-Import request, payload and response types directly from the package root.
-
-```python
-from unofficial_whattomine import GPU, GPUsResponse, RateLimit, RateLimitedResponse, Response
-```
-
-## Catalogs and history
-
-Use the same methods with `await` on `AsyncWhatToMine`. Each list call returns
-the full array in one request.
-
-| Method | `response.data` |
-| --- | --- |
-| `client.algorithms.list()` | `list[Algorithm]` |
-| `client.coins.list()` | `list[Coin]` |
-| `client.gpus.list()` | `list[GPU]` |
-| `client.asics.list()` | `list[ASIC]` |
-| `client.custom_gpus.list()` | `list[CustomGPU]` |
-| `client.custom_asics.list()` | `list[CustomASIC]` |
-| `client.gpus.history(gpu_id, coin_tag=None)` | `list[RevenueHistoryEntry]` |
-| `client.asics.history(asic_id, coin_tag=None)` | `list[RevenueHistoryEntry]` |
-| `client.coins.stats_history(coin_id, start_date=None, end_date=None)` | `CoinStatsHistory` |
-| `client.nicehash.stats_history(nicehash_id, start_date=None, end_date=None)` | `NiceHashStatsHistory` |
-
-Hardware history requires a paid plan. Omit `coin_tag` to get the highest-revenue
-coin for each day. Statistics history requires a Business subscription. Use an
-ID from `coins.list().data` for coin stats or a calculation result tagged `NICEHASH`
-for NiceHash stats. Pass either or both bounds as `datetime.date` objects.
-The service chooses defaults and can limit the interval to available data.
-
-## Quota and errors
-
-The base `Response` provides `received_at`. All current operations return a
-`RateLimitedResponse` subclass with a required `rate_limit` snapshot.
-Its `limit`, `used`, and `remaining` fields are nonnegative integers. Zero
-remaining means the monthly quota is exhausted.
-
-Only `RateLimitExceededError` carries a quota snapshot among HTTP exceptions.
-Missing or invalid quota headers on a rate-limited success or an HTTP 429
-raise `ResponseValidationError`. For a malformed 429, its `__cause__` is
-an `APIError` with status 429.
+Import exceptions from `unofficial_whattomine.exceptions`. Catch specific
+errors before `APIError` when you need to handle a particular HTTP status.
 
 ```python
 from unofficial_whattomine import WhatToMine
 from unofficial_whattomine.exceptions import APIError, RateLimitExceededError
 
-with WhatToMine(timeout=15, max_retries=1) as client:
+with WhatToMine() as client:
     try:
         response = client.coins.list()
     except RateLimitExceededError as exc:
@@ -181,137 +137,13 @@ with WhatToMine(timeout=15, max_retries=1) as client:
         print(response.rate_limit.remaining, "calls left")
 ```
 
-Import exceptions from `unofficial_whattomine.exceptions`.
-Catch `WhatToMineError` for SDK failures. `APIError` covers HTTP errors including
-`AuthenticationError` (401), `SubscriptionRequiredError` (402), and
-`RateLimitExceededError` (429). `TransportError` includes `unofficial_whattomine.exceptions.TimeoutError`.
-`ResponseValidationError` indicates an invalid payload or invalid required quota headers.
-Client setup and invalid method arguments can raise `ConfigurationError` and
-`InvalidRequestError`. Constructing invalid request models raises
-`pydantic.ValidationError`.
+Catch `WhatToMineError` for all SDK errors. See the
+[quota and error guide](https://archerpergande.github.io/whattomine-sdk-python/guides/errors/)
+for authentication failures, subscription restrictions and invalid responses.
 
-## Configuration
-
-- `timeout` defaults to 10 seconds per HTTP phase per attempt.
-- `max_retries` defaults to zero. Set it to 1Ã¢â‚¬â€œ3 for transient GET failures
-  (connection errors, connect/read timeouts, HTTP 502/503/504). Retries use
-  jittered backoff and respect Retry-After, giving up for waits over 10 seconds.
-  POST and monthly quota errors are never retried by the SDK.
-- `base_url` defaults to `https://whattomine.com/api/v1`. Overrides must include
-  the full API root. Only use trusted destinations since they receive the token.
-  Redirects are disabled.
-- `http_client` accepts an `httpx2.Client` or `httpx2.AsyncClient` matching the SDK
-  client. You own and close injected clients. Without a context manager call
-  `client.close()` or `await client.aclose()` to release SDK-owned resources.
-
-## Development
-
-Edit the client, backend and resource methods in `src/unofficial_whattomine/_async/`.
-The [generator](https://github.com/archerpergande/whattomine-sdk-python/blob/main/tools/generate_sync.py)
-produces the entire `_sync/` tree. Both clients share the types in `_types/`,
-the helpers in `_common/` and the public exceptions. Generation is only needed
-when developing the SDK. Include generated changes with their source changes.
-
-Regenerate from the repository root, then check for drift without writing files.
-
-```sh
-uv run --locked --group codegen python tools/generate_sync.py
-uv run --locked --group codegen python tools/generate_sync.py --check
-```
-
-If a source module was deleted or renamed, review and remove its reported
-orphan in `_sync/`. CI checks generation with Python 3.14.
-
-```sh
-uv sync --locked --group test
-uv run --locked --group test pytest tests/unit --cov
-uv run ruff check src tools tests
-uv run ruff format --check src tools tests
-uv run --locked --group test mypy src tests
-uv build
-```
-
-### Unit tests
-
-Write equivalent client tests in `tests/unit/_async/` as top-level functions
-named `test_async_<behavior>`. The same generator produces `test_<behavior>`
-in `tests/unit/_sync/`. For example, `test_async_list_coins` becomes
-`test_list_coins`. Run either directory directly with pytest during development.
-
-Keep shared validation tests, public API checks and async-only behavior such
-as cancellation outside both trees. Tests use local payloads and
-`httpx2.MockTransport` and require no credentials, API submodule or Docker.
-
-### Integration tests
-
-Pytest runs unit tests by default. To exercise both clients over HTTP against
-the [pinned API mock](https://github.com/archerpergande/whattomine-api/tree/c220df362361cbfe5c713a77bb37efeea3f51a61),
-start Docker and run these commands from the repository root.
-
-```sh
-git submodule update --init --recursive
-uv run --locked python tools/mock_server.py start
-uv run --locked python tools/mock_server.py status
-uv run --locked --group test pytest tests/integration
-uv run --locked python tools/mock_server.py stop
-```
-
-The helper uses the Compose project `unofficial-whattomine-integration` with strict
-validation and optional stubs. It waits for readiness and writes
-`WHATTOMINE_MOCK_URL=http://127.0.0.1:14012` to the ignored `.env.test`.
-Use `start --port 14013` to choose another port. The stop command removes
-the generated file. A process-level `WHATTOMINE_MOCK_URL` takes precedence
-and can point to an existing dedicated mock at its origin without a path.
-Pytest checks `/_mock/health` and exits with an error if the server is unavailable.
-
-Run tests serially against a dedicated mock. Write mirrored cases under
-`tests/integration/_async/` and regenerate with the same command as unit tests.
-Use the `mock_server` fixture to register one-use responses for specific requests.
-Each test cleans up only its own registrations.
-
-The suite exercises all 12 operations. Strict validation in v1.0.0 rejects
-dynamic algorithm keys on `GET /calculate` with HTTP 400. Integration tests
-cover the declared `cost` and `fee` parameters and structured POST bodies.
-Unit tests verify dynamic key serialization. The live suite exercises these
-keys against WhatToMine.
-
-### Live smoke tests
-
-The async live suite runs manually, outside CI and the default pytest run.
-**Live requests consume your monthly API quota.** Preview the selected
-operations and maximum request count with `--collect-only`. This requires
-no token and sends no API requests.
-
-```sh
-uv run --locked --group test pytest tests/live --tier business --collect-only
-```
-
-| Tier | Coverage | Maximum requests per full run |
-| --- | --- | ---: |
-| `free` (default) | Catalogs, custom hardware and both calculation formats | 8 |
-| `pro` | Free plus GPU and ASIC revenue history | 10 |
-| `business` | Pro plus coin and NiceHash statistics history | 12 |
-
-Set `WHATTOMINE_API_TOKEN` in your environment, choose a tier your subscription
-supports and pass `--live` explicitly. Run from the repository root.
-
-```sh
-uv run --locked --group test pytest tests/live --live --tier free -rs
-```
-
-To run just one resource, point pytest at its module. For example, this
-checks the GPU catalog and revenue history in at most two requests.
-
-```sh
-uv run --locked --group test pytest tests/live/resource/test_gpus.py --live --tier pro -rs
-```
-
-Run serially. Retries are disabled, and history tests reuse results from
-the same run to find IDs. The preview includes any prerequisite requests.
-
-Add `--record` to save response metadata and successful public JSON bodies
-in the Git-ignored `.live/<UTC timestamp>/` directory without extra requests.
-Custom hardware and error responses get metadata only. Treat recordings as private.
+Both clients default to a 10-second timeout per HTTP phase and zero retries.
+The [configuration guide](https://archerpergande.github.io/whattomine-sdk-python/guides/configuration/)
+explains how to adjust timeouts and enable retries for transient GET failures.
 
 ## Project information
 
