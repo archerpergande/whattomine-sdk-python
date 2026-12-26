@@ -13,7 +13,7 @@ license-files = ["LICENSE"]
 requires-python = ">=3.11"
 keywords = ["whattomine", "mining", "profitability", "asyncio", "sdk"]
 classifiers = [
-    "Development Status :: 3 - Alpha",
+    "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Developers",
     "Programming Language :: Python :: 3 :: Only",
     "Programming Language :: Python :: 3.11",

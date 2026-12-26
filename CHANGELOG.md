@@ -1,11 +1,16 @@
 # Changelog
 
-## 1.0.0 (unreleased)
+## 1.0.0 (2026-12-26)
 
-- The distribution is `unofficial-whattomine` and the import is `unofficial_whattomine`.
-- Added typed sync and async clients for the 12 operations in the v1.0.0 contract.
-- Added SDK errors and optional retries for transient GET failures.
-- Added `RateLimitedResponse` and `RateLimitExceededError` with complete integer quota snapshots.
-  Read `response.data` for the payload and `response.received_at` for its UTC timestamp.
-- Exposed clients and model types at the package root. Exception classes
-  are available only through `unofficial_whattomine.exceptions`.
+Initial release of the unofficial WhatToMine v1 client for Python 3.11 and later.
+Install `unofficial-whattomine` and import `unofficial_whattomine`.
+
+- `WhatToMine` and `AsyncWhatToMine` support all 12 API operations, including
+  profitability calculations, hardware catalogs and historical statistics.
+- Typed responses expose the payload through `response.data`, the UTC receipt
+  time through `response.received_at` and monthly usage through `response.rate_limit`.
+- `unofficial_whattomine.exceptions` provides specific errors for authentication,
+  subscription requirements, quota exhaustion, transport failures and invalid
+  responses. `RateLimitExceededError` includes the monthly quota snapshot.
+- Both clients support configurable timeouts and optional retries for transient
+  GET failures. Retries are disabled by default.
