@@ -64,6 +64,7 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 addopts = "--import-mode=importlib"
 filterwarnings = ["error"]
+markers = ["tier(level, operation): minimum subscription and HTTP operation for a live test"]
 
 [tool.coverage.run]
 branch = true

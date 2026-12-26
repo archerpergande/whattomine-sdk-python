@@ -272,7 +272,46 @@ Each test cleans up only its own registrations.
 The suite exercises all 12 operations. Strict validation in v1.0.0 rejects
 dynamic algorithm keys on `GET /calculate` with HTTP 400. Integration tests
 cover the declared `cost` and `fee` parameters and structured POST bodies.
-Unit tests verify dynamic key serialization. Live API behavior remains unverified.
+Unit tests verify dynamic key serialization. The live suite exercises these
+keys against WhatToMine.
+
+### Live smoke tests
+
+The async live suite runs manually, outside CI and the default pytest run.
+**Live requests consume your monthly API quota.** Preview the selected
+operations and maximum request count with `--collect-only`. This requires
+no token and sends no API requests.
+
+```sh
+uv run --locked --group test pytest tests/live --tier business --collect-only
+```
+
+| Tier | Coverage | Maximum requests per full run |
+| --- | --- | ---: |
+| `free` (default) | Catalogs, custom hardware and both calculation formats | 8 |
+| `pro` | Free plus GPU and ASIC revenue history | 10 |
+| `business` | Pro plus coin and NiceHash statistics history | 12 |
+
+Set `WHATTOMINE_API_TOKEN` in your environment, choose a tier your subscription
+supports and pass `--live` explicitly. Run from the repository root.
+
+```sh
+uv run --locked --group test pytest tests/live --live --tier free -rs
+```
+
+To run just one resource, point pytest at its module. For example, this
+checks the GPU catalog and revenue history in at most two requests.
+
+```sh
+uv run --locked --group test pytest tests/live/resource/test_gpus.py --live --tier pro -rs
+```
+
+Run serially. Retries are disabled, and history tests reuse results from
+the same run to find IDs. The preview includes any prerequisite requests.
+
+Add `--record` to save response metadata and successful public JSON bodies
+in the Git-ignored `.live/<UTC timestamp>/` directory without extra requests.
+Custom hardware and error responses get metadata only. Treat recordings as private.
 
 ## Project information
 

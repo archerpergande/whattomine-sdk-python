@@ -46,6 +46,43 @@ uv run --locked python tools/mock_server.py stop
 See [the README](README.md#integration-tests) for alternate ports and
 [the release guide](design/releasing.md) for maintainer instructions.
 
+## Live smoke tests
+
+These manual tests call the real API using the async client. They stay out
+of CI and the default test run. Preview the operations and maximum request
+count without a token or network access to WhatToMine.
+
+```sh
+uv run --locked --group test pytest tests/live --tier business --collect-only
+uv run --locked --group test pytest tests/live/resource/test_gpus.py --tier pro --collect-only
+```
+
+| Tier | Operations | Maximum requests per full run |
+| --- | --- | ---: |
+| `free` (default) | Catalogs, custom hardware, GET and POST calculations | 8 |
+| `pro` | Free plus GPU and ASIC revenue history | 10 |
+| `business` | Pro plus coin and NiceHash statistics history | 12 |
+
+Set `WHATTOMINE_API_TOKEN` in your shell using a secret manager. Choose a
+tier your subscription supports and pass `--live` explicitly to spend quota.
+The tier only selects tests. An unexpected subscription rejection fails the run.
+
+```sh
+uv run --locked --group test pytest tests/live --live --tier free -rs
+```
+
+Run serially. Each operation gets one attempt, including timeouts, with
+retries disabled. History tests reuse session-scoped catalog or calculation
+results to obtain IDs. Selecting just GPU history still costs up to two
+requests. NiceHash history skips if the calculation has no NICEHASH result.
+Starting pytest again resets the budget.
+
+Add `--record` to save response metadata and successful public JSON bodies
+under the ignored `.live/<UTC timestamp>/` directory. Recording happens before
+SDK validation and makes no extra requests. Only quota headers are saved.
+Custom hardware, error and invalid JSON responses get metadata only. Treat
+all recordings as private and review them before sharing.
+
 ## Preview documentation
 
 Run these commands from the checkout root. The docs dependency group is
