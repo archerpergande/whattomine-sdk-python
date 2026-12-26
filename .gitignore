@@ -12,3 +12,5 @@ __pycache__/
 htmlcov/
 .env.test
 .venv-release/
+site/
+.cache/

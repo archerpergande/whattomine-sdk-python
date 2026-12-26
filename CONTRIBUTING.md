@@ -44,4 +44,39 @@ uv run --locked python tools/mock_server.py stop
 ```
 
 See [the README](README.md#integration-tests) for alternate ports and
-[the release guide](docs/releasing.md) for maintainer instructions.
+[the release guide](design/releasing.md) for maintainer instructions.
+
+## Preview documentation
+
+Run these commands from the checkout root. The docs dependency group is
+separate from the client and test dependencies.
+
+```sh
+uv run --locked --group docs zensical serve
+uv run --locked --group docs zensical build --clean --strict
+```
+
+The preview runs at <http://localhost:8000/>. Stop it with Ctrl+C before
+running a clean build. Commit the Markdown in `docs/`, `zensical.toml` and
+any documentation helpers. The generated `site/` and build cache are ignored.
+
+Write tutorials and examples in Markdown. Give each resource one page with
+Sync and Async tabs. Embed methods as `::: client.coins.list` and models as
+`::: unofficial_whattomine.Coin`. The method reference uses the generated sync
+signature shared by both clients. Edit the original async docstrings and run
+the generator before rebuilding.
+
+The aliases in `tools/reference/client.py` provide public resource names to
+mkdocstrings. The Griffe extension in `tools/reference/public_api.py` resolves
+public type names, inherited fields and client defaults during the docs build.
+Keep developer design records outside the published documentation tree.
+
+## GitHub Pages
+
+In the repository's **Settings → Pages**, select **GitHub Actions** as
+the source under **Build and deployment**. The [Documentation workflow](.github/workflows/docs.yml)
+runs a strict build on pull requests. Pushes to `main` and manual runs
+on `main` also deploy the generated `site/` directory to
+[GitHub Pages](https://archerpergande.github.io/whattomine-sdk-python/).
+Changes to SDK docstrings can change the reference, so the workflow runs
+even when no Markdown files changed.

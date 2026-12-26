@@ -37,10 +37,15 @@ test = [
     "pytest-asyncio>=1",
     "pytest-cov>=6",
 ]
+docs = [
+    "griffelib>=2.5,<3",
+    "mkdocstrings-python>=2.0.12",
+    "zensical>=0.1.8",
+]
 
 [tool.uv.build-backend]
 module-name = "unofficial_whattomine"
-source-include = ["CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md", "docs/releasing.md"]
+source-include = ["CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md", "design/releasing.md"]
 
 [tool.ruff]
 line-length = 100
